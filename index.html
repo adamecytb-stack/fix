@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix Memory Integrity (FACEIT)</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #111418; color: #e8eaed; margin: 0; padding: 32px 16px; line-height: 1.55; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .sub { color: #9aa0a6; margin: 0 0 28px; }
+  .step { background: #1b1f24; border: 1px solid #2a2f36; border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  .step h2 { font-size: 17px; margin: 0 0 8px; }
+  .n { display: inline-block; width: 26px; height: 26px; border-radius: 50%; background: #ff5500; color: #fff; text-align: center; line-height: 26px; font-size: 14px; margin-right: 8px; }
+  .code { display: flex; gap: 10px; align-items: stretch; margin: 10px 0 4px; }
+  pre { flex: 1; margin: 0; background: #0b0d10; border: 1px solid #2a2f36; border-radius: 8px; padding: 12px; overflow-x: auto; font-family: Consolas, monospace; font-size: 13.5px; white-space: pre-wrap; word-break: break-all; }
+  button { background: #ff5500; color: #fff; border: 0; border-radius: 8px; padding: 0 18px; font-size: 15px; font-weight: 600; cursor: pointer; min-width: 90px; }
+  button.ok { background: #2e9d4f; }
+  b { color: #fff; }
+  .note { color: #9aa0a6; font-size: 14px; }
+  .warn { border-color: #6b4a12; background: #221b10; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fix Memory Integrity for FACEIT</h1>
+  <p class="sub">Removes the old Bayer glucose-meter driver (ftdibus.sys) that blocks Core isolation.</p>
+
+  <div class="step">
+    <h2><span class="n">1</span>Open PowerShell as admin</h2>
+    Right-click the <b>Start</b> button → <b>Terminal (Admin)</b> (or <b>Windows PowerShell (Admin)</b>) → click <b>Yes</b>.
+  </div>
+
+  <div class="step">
+    <h2><span class="n">2</span>Copy this, paste it in, press Enter</h2>
+    Click <b>Copy</b>, then right-click inside the PowerShell window to paste.
+    <div class="code"><pre id="c1">Get-WindowsDriver -Online | Where-Object { $_.ProviderName -like "*Bayer*" } | ForEach-Object { pnputil /delete-driver $_.Driver /uninstall /force }</pre><button data-for="c1">Copy</button></div>
+    <p class="note">It should say <b>"Driver package deleted successfully."</b> (maybe twice). If nothing at all prints, the driver may be listed under another name: do step 2b.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">2b</span>Only if step 2 printed nothing</h2>
+    This one also catches it by file name:
+    <div class="code"><pre id="c2">Get-WindowsDriver -Online | Where-Object { $_.OriginalFileName -like "*ftdibus*" -or $_.OriginalFileName -like "*ftdiport*" } | ForEach-Object { pnputil /delete-driver $_.Driver /uninstall /force }</pre><button data-for="c2">Copy</button></div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">3</span>Restart the PC</h2>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">4</span>Turn on Memory integrity</h2>
+    Start → type <b>Core isolation</b> → open it → <b>Scan again</b> → turn <b>Memory integrity</b> ON → restart again.<br>
+    After that restart, also turn on <b>Kernel-mode Hardware-enforced Stack Protection</b> on the same page and restart once more.
+  </div>
+
+  <div class="step">
+    <h2><span class="n">5</span>Launch FACEIT AC</h2>
+    Should work now.
+  </div>
+
+  <div class="step warn">
+    <h2>If something goes wrong</h2>
+    <b>"Access is denied" / red error</b> → PowerShell wasn't opened as admin (step 1).<br>
+    <b>Memory integrity still won't turn on</b> → click <b>Review incompatible drivers</b> and send a screenshot of what's listed.<br>
+    <span class="note">The glucose meter itself still works fine without this driver: it only stops syncing to this PC by USB cable. The phone app is not affected.</span>
+  </div>
+</main>
+<script>
+document.querySelectorAll("button[data-for]").forEach(b => {
+  b.addEventListener("click", async () => {
+    const t = document.getElementById(b.dataset.for).innerText;
+    try { await navigator.clipboard.writeText(t); }
+    catch { const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.for)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy"); }
+    b.textContent = "Copied!"; b.classList.add("ok");
+    setTimeout(() => { b.textContent = "Copy"; b.classList.remove("ok"); }, 1500);
+  });
+});
+</script>
+</body>
+</html>
